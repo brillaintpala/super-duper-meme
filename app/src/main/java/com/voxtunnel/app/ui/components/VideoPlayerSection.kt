@@ -298,8 +298,9 @@ fun VideoPlayerSection(
         }
 
         // Buffering / waiting for single-request seek catch-up
-        val waitingByte = tunnelProgress?.waitingForByte
-        if (playerState.isBuffering || (tunnelProgress?.state == TunnelState.CONNECTING)) {
+        val tp = tunnelProgress
+        val waitingByte = tp?.waitingForByte
+        if (playerState.isBuffering || (tp?.state == TunnelState.CONNECTING)) {
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -313,9 +314,9 @@ fun VideoPlayerSection(
                     strokeWidth = 2.5.dp,
                     color = TunnelCyan
                 )
-                if (waitingByte != null && tunnelProgress.totalBytes > 0L) {
-                    val targetPct = ((waitingByte * 100L) / tunnelProgress.totalBytes).coerceIn(0, 100)
-                    val curPct = (tunnelProgress.fraction * 100f).toInt().coerceIn(0, 100)
+                if (waitingByte != null && tp.totalBytes > 0L) {
+                    val targetPct = ((waitingByte * 100L) / tp.totalBytes).coerceIn(0, 100)
+                    val curPct = (tp.fraction * 100f).toInt().coerceIn(0, 100)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = "Single-req buffering: $curPct% → $targetPct%",

@@ -95,11 +95,13 @@ jobs:
           RC=$?
           cat /tmp/gradle-test.log
           if [ $RC -ne 0 ]; then
-            grep -E '^(e: |.*FAILED|> .*)' /tmp/gradle-test.log | head -n 8 | while IFS= read -r line; do
-              echo "::error title=Gradle Test Failure::${line}"
-            done
-            TAIL_MSG=$(tail -n 15 /tmp/gradle-test.log | tr '\n' ' ' | cut -c1-1800)
-            echo "::error title=Gradle Test Tail::${TAIL_MSG}"
+            grep -E '^(e: |error:|.*FAILED)' /tmp/gradle-test.log | grep -v '^> Task' | head -n 40 > /tmp/gradle-errs.txt || true
+            if [ ! -s /tmp/gradle-errs.txt ]; then
+              grep -v '^> Task' /tmp/gradle-test.log | tail -n 30 > /tmp/gradle-errs.txt
+            fi
+            CHUNK=$(tr '\n' ' ' < /tmp/gradle-errs.txt | sed 's/file:\/\/[^ ]*\/app\/src\//app\/src\//g')
+            echo "::error title=Errors 1::$(echo "$CHUNK" | cut -c1-1900)"
+            echo "::error title=Errors 2::$(echo "$CHUNK" | cut -c1901-3800)"
             exit $RC
           fi
 
@@ -147,11 +149,13 @@ jobs:
           RC=$?
           cat /tmp/gradle-build.log
           if [ $RC -ne 0 ]; then
-            grep -E '^(e: |FAILURE:|> .*)' /tmp/gradle-build.log | head -n 8 | while IFS= read -r line; do
-              echo "::error title=Gradle Build Failure::${line}"
-            done
-            TAIL_MSG=$(tail -n 15 /tmp/gradle-build.log | tr '\n' ' ' | cut -c1-1800)
-            echo "::error title=Gradle Build Tail::${TAIL_MSG}"
+            grep -E '^(e: |error:|FAILURE:)' /tmp/gradle-build.log | grep -v '^> Task' | head -n 40 > /tmp/gradle-berrs.txt || true
+            if [ ! -s /tmp/gradle-berrs.txt ]; then
+              grep -v '^> Task' /tmp/gradle-build.log | tail -n 30 > /tmp/gradle-berrs.txt
+            fi
+            CHUNK=$(tr '\n' ' ' < /tmp/gradle-berrs.txt | sed 's/file:\/\/[^ ]*\/app\/src\//app\/src\//g')
+            echo "::error title=Build Errors 1::$(echo "$CHUNK" | cut -c1-1900)"
+            echo "::error title=Build Errors 2::$(echo "$CHUNK" | cut -c1901-3800)"
             exit $RC
           fi
 
