@@ -38,13 +38,48 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Ensure Android SDK 35 & licenses
+        shell: bash
+        run: |
+          set -e
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            SDK_ROOT="$HOME/android-sdk"
+            mkdir -p "$SDK_ROOT"
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+          SDKMANAGER=""
+          for candidate in \
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_ROOT/cmdline-tools/"*/bin/sdkmanager \
+            "$SDK_ROOT/tools/bin/sdkmanager"; do
+            if [ -x "$candidate" ]; then
+              SDKMANAGER="$candidate"
+              break
+            fi
+          done
+
+          if [ -z "$SDKMANAGER" ]; then
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
+            mkdir -p "$SDK_ROOT/cmdline-tools"
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-unzip
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv /tmp/cmdline-unzip/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-unzip
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-35" "build-tools;35.0.0" >/dev/null
 
       - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
@@ -53,7 +88,20 @@ jobs:
           cache-read-only: false
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest --stacktrace
+        shell: bash
+        run: |
+          set +e
+          gradle testDebugUnitTest --no-daemon --console=plain > /tmp/gradle-test.log 2>&1
+          RC=$?
+          cat /tmp/gradle-test.log
+          if [ $RC -ne 0 ]; then
+            grep -E '^(e: |.*FAILED|> .*)' /tmp/gradle-test.log | head -n 8 | while IFS= read -r line; do
+              echo "::error title=Gradle Test Failure::${line}"
+            done
+            TAIL_MSG=$(tail -n 15 /tmp/gradle-test.log | tr '\n' ' ' | cut -c1-1800)
+            echo "::error title=Gradle Test Tail::${TAIL_MSG}"
+            exit $RC
+          fi
 
       - name: Prepare release signing keystore
         id: signing
@@ -92,7 +140,20 @@ jobs:
           fi
 
       - name: Build debug and signed release APKs
-        run: gradle assembleDebug assembleRelease --stacktrace
+        shell: bash
+        run: |
+          set +e
+          gradle assembleDebug assembleRelease --no-daemon --console=plain > /tmp/gradle-build.log 2>&1
+          RC=$?
+          cat /tmp/gradle-build.log
+          if [ $RC -ne 0 ]; then
+            grep -E '^(e: |FAILURE:|> .*)' /tmp/gradle-build.log | head -n 8 | while IFS= read -r line; do
+              echo "::error title=Gradle Build Failure::${line}"
+            done
+            TAIL_MSG=$(tail -n 15 /tmp/gradle-build.log | tr '\n' ' ' | cut -c1-1800)
+            echo "::error title=Gradle Build Tail::${TAIL_MSG}"
+            exit $RC
+          fi
 
       - name: Verify release APK signature & prepare artifacts
         id: package
