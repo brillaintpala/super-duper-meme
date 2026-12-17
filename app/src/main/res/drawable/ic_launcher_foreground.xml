@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer tunnel ring (cyan) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M24,54 A30,30 0 1,1 54,84"
+        android:strokeWidth="4.5"
+        android:strokeColor="#22D3EE"
+        android:strokeLineCap="round" />
+    <!-- Inner tunnel ring (NVIDIA green) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M32,54 A22,22 0 1,0 54,32"
+        android:strokeWidth="3.5"
+        android:strokeColor="#76B900"
+        android:strokeLineCap="round" />
+    <!-- Play triangle -->
+    <path
+        android:fillColor="#8CE000"
+        android:pathData="M45,40 L67,54 L45,68 Z" />
+    <!-- Voice wave bars on bottom-left -->
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M26,70 h4 v12 h-4 z" />
+    <path
+        android:fillColor="#8CE000"
+        android:pathData="M33,66 h4 v20 h-4 z" />
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M40,72 h4 v8 h-4 z" />
+</vector>

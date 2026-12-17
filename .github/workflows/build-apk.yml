@@ -1,0 +1,187 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - "arena/**"
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag (defaults to v<versionName>)"
+        required: false
+        default: ""
+      publish_release:
+        description: "Publish signed APKs to GitHub Releases"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+          cache-read-only: false
+
+      - name: Run unit tests
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Prepare release signing keystore
+        id: signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="${RUNNER_TEMP}/voxtunnel-release.jks"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "VOXTUNNEL_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "VOXTUNNEL_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "VOXTUNNEL_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "VOXTUNNEL_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "using_custom_keystore=true" >> "$GITHUB_OUTPUT"
+          else
+            # Generate an installable release keystore when repository secrets are not configured.
+            EPHEMERAL_PASS="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -storepass "$EPHEMERAL_PASS" \
+              -alias voxtunnel \
+              -keypass "$EPHEMERAL_PASS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=VoxTunnel, OU=Release, O=VoxTunnel, L=Internet, S=Global, C=US"
+            echo "VOXTUNNEL_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "VOXTUNNEL_KEYSTORE_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+            echo "VOXTUNNEL_KEY_ALIAS=voxtunnel" >> "$GITHUB_ENV"
+            echo "VOXTUNNEL_KEY_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+            echo "using_custom_keystore=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build debug and signed release APKs
+        run: gradle assembleDebug assembleRelease --stacktrace
+
+      - name: Verify release APK signature & prepare artifacts
+        id: package
+        shell: bash
+        run: |
+          VERSION_NAME=$(grep -m1 'versionName = ' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          if [ -n "${{ inputs.release_tag }}" ]; then
+            TAG="${{ inputs.release_tag }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="v${VERSION_NAME}"
+          fi
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          mkdir -p dist-apk
+          RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
+          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
+          ls -lh app/build/outputs/apk/release/ app/build/outputs/apk/debug/
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$RELEASE_APK"
+          fi
+
+          cp "$RELEASE_APK" "dist-apk/VoxTunnel-${TAG}-release.apk"
+          cp "$DEBUG_APK" "dist-apk/VoxTunnel-${TAG}-debug.apk"
+          (cd dist-apk && sha256sum *.apk > SHA256SUMS.txt)
+          ls -lh dist-apk/
+          cat dist-apk/SHA256SUMS.txt
+
+      - name: Upload APK build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoxTunnel-${{ steps.package.outputs.tag }}-apks
+          path: dist-apk/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: |
+          github.event_name != 'pull_request' &&
+          (github.event_name != 'workflow_dispatch' || inputs.publish_release == true)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.package.outputs.tag }}
+          VERSION_NAME: ${{ steps.package.outputs.version_name }}
+          CUSTOM_KS: ${{ steps.signing.outputs.using_custom_keystore }}
+        run: |
+          SIGN_NOTE="Signed with an ephemeral CI release keystore (installable on Android; uninstall prior CI builds before upgrading unless you configure repository secrets \`KEYSTORE_BASE64\`, \`KEYSTORE_PASSWORD\`, \`KEY_ALIAS\`, \`KEY_PASSWORD\`)."
+          if [ "$CUSTOM_KS" = "true" ]; then
+            SIGN_NOTE="Signed with the repository's configured release keystore."
+          fi
+
+          cat > release-notes.md <<'EOF'
+          ## VoxTunnel __TAG__
+
+          Android YouTube & local video dubber with **NVIDIA AI free API (NIM)**, **offline dubbing with captions**, **auto-load download mode**, and **strict single-request tunneled playback**.
+
+          ### Highlights
+          - **Strict Single-Request Stream Tunnel**: Plays and saves the video to your offline library from **one single upstream HTTP GET request** (no duplicate download vs. playback requests, no `HEAD` probes, no parallel range storms). Includes a live Request Inspector badge.
+          - **Auto-Load Download Mode & Offline Player**: Automatically downloads loaded videos while streaming and plays saved videos directly from disk with **0 network requests**. Also supports importing local MP4/MKV/WebM videos and SRT/VTT captions.
+          - **NVIDIA AI Free API (`build.nvidia.com`)**:
+            - Batched single-request caption translation via `meta/llama-3.3-70b-instruct`, `nvidia/nemotron-3.5-lightning-30b-a3b`, `nvidia/nvidia-nemotron-nano-9b-v2`, or `nvidia/riva-translate-4b-instruct-v2` (37 languages) + custom model support.
+            - Expressive voice synthesis via **NVIDIA Magpie TTS Multilingual** (12 languages including Hindi & English, 13 speakers, optional emotions).
+            - Optional auto-transcription for captionless videos via **NVIDIA Parakeet ASR** using native on-device audio extraction.
+          - **Offline Dubbing & Captions**: On-device **Google ML Kit** translation (59 languages) + **Android TextToSpeech** (both instant live speech and pre-rendered synced offline WAV tracks with silence trimming and SOLA time-fitting).
+          - **Tunneling Options**: In-app single-request stream tunnel, ExoPlayer hardware tunneled playback toggle (with safe auto-fallback), Invidious/Piped 1-request tunnel mode, custom stream relay URL, and HTTP/SOCKS5 proxy tunnel.
+          - **Everything Toggleable**: Every feature (dubbing, captions, dual captions, offline mode, auto-load download, strict single-request, HW tunneling, NVIDIA AI, Magpie TTS, ASR, ML Kit, proxy, auto-duck, thumbnails, request badge) can be turned ON or OFF.
+
+          ### Downloads
+          - **`VoxTunnel-__TAG__-release.apk`** — Recommended installable Android APK (Android 8.0+ / API 26+).
+          - **`VoxTunnel-__TAG__-debug.apk`** — Debug build with separate package ID (`.debug`).
+          - **`SHA256SUMS.txt`** — SHA-256 verification checksums.
+
+          ### Signing
+          EOF
+          sed -i "s/__TAG__/${TAG}/g; s/^          //" release-notes.md
+          printf '%s\n\n### Checksums\n```\n' "$SIGN_NOTE" >> release-notes.md
+          cat dist-apk/SHA256SUMS.txt >> release-notes.md
+          printf '```\n' >> release-notes.md
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-apk/* --clobber
+            gh release edit "$TAG" --title "VoxTunnel ${TAG}" --notes-file release-notes.md --latest
+          else
+            gh release create "$TAG" dist-apk/* \
+              --target "${GITHUB_SHA}" \
+              --title "VoxTunnel ${TAG}" \
+              --notes-file release-notes.md \
+              --latest
+          fi
