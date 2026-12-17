@@ -203,7 +203,7 @@ object SubtitleParser {
             val gap = next.startMs - current.endMs
             val combinedLen = current.originalText.length + 1 + next.originalText.length
             val combinedDur = next.endMs - current.startMs
-            val endsSentence = current.originalText.trimEnd().lastOrNull() in charArrayOf('.', '?', '!', '।', '。', '؟')
+            val endsSentence = current.originalText.trimEnd().lastOrNull() in setOf('.', '?', '!', '।', '。', '؟')
 
             if (!endsSentence && gap <= maxGapMs && combinedLen <= maxChars && combinedDur <= maxDurationMs) {
                 val mergedTr = if (current.translatedText != null && next.translatedText != null) {

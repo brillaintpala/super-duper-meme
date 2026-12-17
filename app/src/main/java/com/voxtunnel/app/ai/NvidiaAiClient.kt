@@ -150,7 +150,7 @@ object NvidiaResponseParser {
                 val prev = buf.lastOrNull()
                 val pause = if (prev != null) w.startMs - prev.endMs else 0L
                 val bufDur = if (buf.isNotEmpty()) w.endMs - buf.first().startMs else 0L
-                val prevEndsSentence = prev?.word?.lastOrNull() in charArrayOf('.', '?', '!')
+                val prevEndsSentence = prev?.word?.lastOrNull() in setOf('.', '?', '!')
                 if (buf.isNotEmpty() && (prevEndsSentence || pause > 700L || buf.size >= 14 || bufDur > 6500L)) {
                     cues.add(
                         CaptionCue(
