@@ -86,5 +86,6 @@ class SecureKeyStore(context: Context) {
         const val KEY_NVIDIA_API = "nvidia_api_key"
         const val KEY_PROXY_USER = "proxy_user"
         const val KEY_PROXY_PASS = "proxy_pass"
+        const val KEY_YT_COOKIE = "youtube_cookie"
     }
 }

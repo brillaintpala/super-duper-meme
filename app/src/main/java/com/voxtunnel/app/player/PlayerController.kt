@@ -10,6 +10,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -91,6 +92,8 @@ class PlayerController(
     private var currentSettings = AppSettings()
     private var currentVideoId: String? = null
     private var currentMediaUri: Uri? = null
+    private var currentDirectUserAgent: String? = null
+    private var currentDirectHeaders: Map<String, String> = emptyMap()
     private var currentDubWav: File? = null
     private var cues: List<CaptionCue> = emptyList()
     private var activeDubLangCode: String? = null
@@ -224,8 +227,17 @@ class PlayerController(
         prepareVideoUri(uri, startPositionMs, autoPlay)
     }
 
-    fun loadDirectUrl(videoId: String, url: String, startPositionMs: Long = 0L, autoPlay: Boolean = currentSettings.autoPlayOnLoad) {
+    fun loadDirectUrl(
+        videoId: String,
+        url: String,
+        startPositionMs: Long = 0L,
+        autoPlay: Boolean = currentSettings.autoPlayOnLoad,
+        userAgent: String? = null,
+        headers: Map<String, String> = emptyMap()
+    ) {
         currentVideoId = videoId
+        currentDirectUserAgent = userAgent
+        currentDirectHeaders = headers
         hwTunnelFallbackUsed = false
         applyHardwareTunneling(currentSettings.hardwareTunnelingEnabled)
         val uri = Uri.parse(url)
@@ -240,6 +252,14 @@ class PlayerController(
 
         val dsFactory: DataSource.Factory = if (uri.scheme == SingleRequestTunnelManager.SCHEME) {
             SingleRequestTunnelDataSource.Factory(tunnelManager)
+        } else if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) {
+            val httpFactory = DefaultHttpDataSource.Factory()
+                .setAllowCrossProtocolRedirects(true)
+            currentDirectUserAgent?.takeIf { it.isNotBlank() }?.let { httpFactory.setUserAgent(it) }
+            if (currentDirectHeaders.isNotEmpty()) {
+                httpFactory.setDefaultRequestProperties(currentDirectHeaders)
+            }
+            DefaultDataSource.Factory(context, httpFactory)
         } else {
             DefaultDataSource.Factory(context)
         }

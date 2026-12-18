@@ -58,6 +58,24 @@ class SubtitleParserTest {
         val xCues = SubtitleParser.parse(xml)
         assertEquals(1, xCues.size)
         assertEquals("First & second", xCues[0].originalText)
+
+        val ttml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <tt xml:lang="en" xmlns="http://www.w3.org/ns/ttml">
+              <body><div>
+                <p begin="00:00:01.200" end="00:00:03.500">Hello<br/>world</p>
+                <p begin="4.5s" dur="1500ms">Second line</p>
+              </div></body>
+            </tt>
+        """.trimIndent()
+        val tCues = SubtitleParser.parse(ttml)
+        assertEquals(2, tCues.size)
+        assertEquals(1200L, tCues[0].startMs)
+        assertEquals(3500L, tCues[0].endMs)
+        assertEquals("Hello world", tCues[0].originalText)
+        assertEquals(4500L, tCues[1].startMs)
+        assertEquals(6000L, tCues[1].endMs)
+        assertEquals("Second line", tCues[1].originalText)
     }
 
     @Test

@@ -226,6 +226,7 @@ fun SettingsScreen(
                 )
 
                 var baseUrl by remember(settings.nvidiaBaseUrl) { mutableStateOf(settings.nvidiaBaseUrl) }
+                val isCleartextBaseUrl = baseUrl.trim().startsWith("http://", ignoreCase = true)
                 OutlinedTextField(
                     value = baseUrl,
                     onValueChange = {
@@ -234,8 +235,20 @@ fun SettingsScreen(
                     },
                     label = { Text("NIM Base URL") },
                     singleLine = true,
+                    isError = isCleartextBaseUrl && settings.hasNvidiaKey,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (isCleartextBaseUrl) {
+                    Text(
+                        text = if (settings.hasNvidiaKey) {
+                            "Warning: plain http:// sends your NVIDIA API key unencrypted. Use https:// except on a trusted local network."
+                        } else {
+                            "Using plain http:// — switch to https:// before sending an API key."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (settings.hasNvidiaKey) DangerRed else OfflineAmber
+                    )
+                }
 
                 ToggleRow(
                     title = "Single-Request Batch Translation",
@@ -354,10 +367,9 @@ fun SettingsScreen(
                 HorizontalDivider()
                 Text("YouTube Extraction Mode", style = MaterialTheme.typography.labelMedium)
                 val modes = listOf(
-                    ExtractionMode.AUTO to "Auto (Tunnel → InnerTube → NewPipe)",
-                    ExtractionMode.INNERTUBE_SINGLE to "InnerTube Only (Strict 1-POST)",
-                    ExtractionMode.INVIDIOUS_PIPED to "Invidious / Piped Only (1-GET)",
-                    ExtractionMode.NEWPIPE_EXTRACTOR to "NewPipeExtractor v0.27.1"
+                    ExtractionMode.NEWPIPE_EXTRACTOR to "NewPipeExtractor v0.27.1 (Default · No Login)",
+                    ExtractionMode.AUTO to "Auto (NewPipe → Invidious / Piped)",
+                    ExtractionMode.INVIDIOUS_PIPED to "Invidious / Piped Only (1-GET)"
                 )
                 modes.forEach { (mode, label) ->
                     val sel = settings.extractionMode == mode
@@ -371,6 +383,47 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(label, style = MaterialTheme.typography.bodySmall, color = if (sel) TunnelCyan else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+
+                ToggleRow(
+                    title = "Send Custom YouTube Cookie (Optional)",
+                    subtitle = "Only needed if YouTube blocks your IP with a bot/login check. Stored encrypted; sent over HTTPS only to YouTube.",
+                    checked = settings.youtubeCookieEnabled
+                ) { v -> viewModel.updateSettings { it[K.YT_COOKIE_ENABLED] = v } }
+                if (settings.youtubeCookieEnabled) {
+                    var cookieDraft by remember { mutableStateOf(settings.youtubeCookie) }
+                    var showCookie by remember { mutableStateOf(false) }
+                    androidx.compose.runtime.LaunchedEffect(settings.youtubeCookie) {
+                        if (settings.youtubeCookie != cookieDraft) cookieDraft = settings.youtubeCookie
+                    }
+                    OutlinedTextField(
+                        value = cookieDraft,
+                        onValueChange = {
+                            cookieDraft = it
+                            viewModel.setYouTubeCookie(it)
+                        },
+                        label = { Text("YouTube Cookie Header") },
+                        placeholder = { Text("SOCS=...; VISITOR_INFO1_LIVE=...") },
+                        singleLine = true,
+                        visualTransformation = if (showCookie) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showCookie = !showCookie }) {
+                                Icon(
+                                    if (showCookie) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = if (showCookie) "Hide cookie" else "Show cookie"
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (cookieDraft.isNotBlank()) {
+                        TextButton(onClick = {
+                            cookieDraft = ""
+                            viewModel.setYouTubeCookie("")
+                        }) {
+                            Text("Clear Cookie", color = DangerRed)
+                        }
                     }
                 }
 

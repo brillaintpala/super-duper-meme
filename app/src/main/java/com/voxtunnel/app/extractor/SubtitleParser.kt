@@ -23,6 +23,12 @@ object SubtitleParser {
         """<p\b[^>]*\bt="(\d+)"(?:[^>]*\bd="(\d+)")?[^>]*>(.*?)</p>""",
         setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
     )
+    private val TTML_P_REGEX = Regex(
+        """<p\b[^>]*\bbegin="([^"]+)"(?:[^>]*\bend="([^"]+)")?(?:[^>]*\bdur="([^"]+)")?[^>]*>(.*?)</p>""",
+        setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
+    )
+    private val CLOCK_TIME_REGEX = Regex("""^(\d{1,2}:)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?$""")
+    private val BR_REGEX = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
     private val TAG_REGEX = Regex("<[^>]+>")
     private val NUMERIC_ENTITY_DEC = Regex("&#(\\d+);")
     private val NUMERIC_ENTITY_HEX = Regex("&#x([0-9a-fA-F]+);")
@@ -33,7 +39,7 @@ object SubtitleParser {
 
         val parsed = when {
             content.startsWith("{") -> parseJson3(content)
-            content.startsWith("<") && (content.contains("<text") || content.contains("<p ") || content.contains("<timedtext") || content.contains("<transcript")) ->
+            content.startsWith("<") && (content.contains("<text") || content.contains("<p ") || content.contains("<timedtext") || content.contains("<transcript") || content.contains("<tt")) ->
                 parseXml(content)
             else -> parseSrtOrVtt(content)
         }
@@ -73,6 +79,20 @@ object SubtitleParser {
                 val text = cleanText(m.groupValues[3])
                 if (text.isNotEmpty()) {
                     out.add(CaptionCue(out.size, start, start + dur.coerceAtLeast(300L), text))
+                }
+            }
+            return out
+        }
+        val ttmlMatches = TTML_P_REGEX.findAll(content).toList()
+        if (ttmlMatches.isNotEmpty()) {
+            for (m in ttmlMatches) {
+                val start = parseTtmlTime(m.groupValues[1]) ?: continue
+                val end = m.groupValues[2].takeIf { it.isNotBlank() }?.let(::parseTtmlTime)
+                    ?: m.groupValues[3].takeIf { it.isNotBlank() }?.let(::parseTtmlTime)?.let { start + it }
+                    ?: (start + 2500L)
+                val text = cleanText(m.groupValues[4])
+                if (text.isNotEmpty()) {
+                    out.add(CaptionCue(out.size, start, maxOf(end, start + 300L), text))
                 }
             }
             return out
@@ -117,6 +137,15 @@ object SubtitleParser {
         return out
     }
 
+    private fun parseTtmlTime(raw: String): Long? {
+        val s = raw.trim().lowercase()
+        if (s.isEmpty()) return null
+        if (s.endsWith("ms")) return s.removeSuffix("ms").toDoubleOrNull()?.toLong()
+        if (s.endsWith("s")) return s.removeSuffix("s").toDoubleOrNull()?.let { (it * 1000.0).toLong() }
+        val m = CLOCK_TIME_REGEX.matchEntire(s) ?: return null
+        return toMs(m.groupValues[1], m.groupValues[2], m.groupValues[3], m.groupValues[4].ifEmpty { "0" })
+    }
+
     private fun toMs(hPart: String, mPart: String, sPart: String, msPart: String): Long {
         val h = hPart.removeSuffix(":").toLongOrNull() ?: 0L
         val m = mPart.toLongOrNull() ?: 0L
@@ -127,7 +156,8 @@ object SubtitleParser {
 
     private fun cleanText(raw: String): String {
         val decodedTwice = decodeEntities(decodeEntities(raw))
-        return TAG_REGEX.replace(decodedTwice, "")
+        val withBreaks = BR_REGEX.replace(decodedTwice, " ")
+        return TAG_REGEX.replace(withBreaks, "")
             .replace("\n", " ")
             .replace(Regex("\\s+"), " ")
             .trim()

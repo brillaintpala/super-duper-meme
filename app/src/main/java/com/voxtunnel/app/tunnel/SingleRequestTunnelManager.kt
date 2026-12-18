@@ -77,6 +77,7 @@ class SingleRequestTunnelManager(
             targetFile = actualTarget,
             keepOnDisk = keep || actualTarget == existingPermanent,
             userAgent = stream.userAgent,
+            headers = stream.headers,
             expectedLengthHint = stream.contentLength,
             okHttpProvider = okHttpProvider,
             settings = settings,

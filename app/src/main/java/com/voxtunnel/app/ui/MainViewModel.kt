@@ -206,6 +206,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settingsRepo.setProxyCredentials(user, pass)
     }
 
+    fun setYouTubeCookie(cookie: String) {
+        settingsRepo.setYouTubeCookie(cookie)
+    }
+
     fun selectTargetLanguage(code: String) {
         updateSettings { it[K.TARGET_LANG] = code }
         _showLanguagePicker.value = false
@@ -403,7 +407,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             playerController.loadTunnelVideo(item.videoId, item.lastPositionMs, s.autoPlayOnLoad)
         } else {
             val relayed = app.okHttpProvider.applyStreamRelay(stream.url, s)
-            playerController.loadDirectUrl(item.videoId, relayed, item.lastPositionMs, s.autoPlayOnLoad)
+            playerController.loadDirectUrl(
+                videoId = item.videoId,
+                url = relayed,
+                startPositionMs = item.lastPositionMs,
+                autoPlay = s.autoPlayOnLoad,
+                userAgent = stream.userAgent,
+                headers = stream.headers
+            )
         }
     }
 

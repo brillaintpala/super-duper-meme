@@ -218,6 +218,7 @@ jobs:
           Android YouTube & local video dubber with **NVIDIA AI free API (NIM)**, **offline dubbing with captions**, **auto-load download mode**, and **strict single-request tunneled playback**.
 
           ### Highlights
+          - **NewPipeExtractor v0.27.1 Default (No Login)**: Uses `NewPipeExtractor v0.27.1` with device locale/country, Firefox 153 User-Agent, reused OkHttp connection pooling, WebVTT + TTML captions, and upstream NewPipe VisionOS/Web streaming headers — removing the deprecated `ANDROID_VR` client that triggered `LOGIN_REQUIRED`.
           - **Strict Single-Request Stream Tunnel**: Plays and saves the video to your offline library from **one single upstream HTTP GET request** (no duplicate download vs. playback requests, no `HEAD` probes, no parallel range storms). Includes a live Request Inspector badge.
           - **Auto-Load Download Mode & Offline Player**: Automatically downloads loaded videos while streaming and plays saved videos directly from disk with **0 network requests**. Also supports importing local MP4/MKV/WebM videos and SRT/VTT captions.
           - **NVIDIA AI Free API (`build.nvidia.com`)**:
@@ -225,8 +226,8 @@ jobs:
             - Expressive voice synthesis via **NVIDIA Magpie TTS Multilingual** (12 languages including Hindi & English, 13 speakers, optional emotions).
             - Optional auto-transcription for captionless videos via **NVIDIA Parakeet ASR** using native on-device audio extraction.
           - **Offline Dubbing & Captions**: On-device **Google ML Kit** translation (59 languages) + **Android TextToSpeech** (both instant live speech and pre-rendered synced offline WAV tracks with silence trimming and SOLA time-fitting).
-          - **Tunneling Options**: In-app single-request stream tunnel, ExoPlayer hardware tunneled playback toggle (with safe auto-fallback), Invidious/Piped 1-request tunnel mode, custom stream relay URL, and HTTP/SOCKS5 proxy tunnel.
-          - **Everything Toggleable**: Every feature (dubbing, captions, dual captions, offline mode, auto-load download, strict single-request, HW tunneling, NVIDIA AI, Magpie TTS, ASR, ML Kit, proxy, auto-duck, thumbnails, request badge) can be turned ON or OFF.
+          - **Tunneling Options**: In-app single-request stream tunnel, ExoPlayer hardware tunneled playback toggle (with safe auto-fallback), optional Invidious/Piped tunnel mode (1-GET), optional encrypted custom YouTube cookie for IP-level bot checks, custom stream relay URL, and HTTP/SOCKS5 proxy tunnel.
+          - **Everything Toggleable**: Every feature (dubbing, captions, dual captions, offline mode, auto-load download, strict single-request, HW tunneling, custom YouTube cookie, NVIDIA AI, Magpie TTS, ASR, ML Kit, proxy, auto-duck, thumbnails, request badge) can be turned ON or OFF.
 
           ### Downloads
           - **`VoxTunnel-__TAG__-release.apk`** — Recommended installable Android APK (Android 8.0+ / API 26+).

@@ -47,7 +47,11 @@ class SettingsRepository(private val context: Context) {
             strictSingleRequest = p[K.STRICT_SINGLE_REQ] ?: true,
             localStreamTunnelEnabled = p[K.LOCAL_TUNNEL] ?: true,
             hardwareTunnelingEnabled = p[K.HW_TUNNEL] ?: true,
-            extractionMode = p[K.EXTRACTION_MODE].toEnumOr(ExtractionMode.AUTO),
+            extractionMode = p[K.EXTRACTION_MODE]
+                .toEnumOr(ExtractionMode.NEWPIPE_EXTRACTOR)
+                .let { if (it == ExtractionMode.INNERTUBE_SINGLE) ExtractionMode.NEWPIPE_EXTRACTOR else it },
+            youtubeCookieEnabled = p[K.YT_COOKIE_ENABLED] ?: false,
+            youtubeCookie = secureStore.getSecret(SecureKeyStore.KEY_YT_COOKIE),
             invidiousPipedUrl = p[K.INVIDIOUS_URL] ?: "",
             invidiousProxyVideo = p[K.INVIDIOUS_PROXY_VIDEO] ?: true,
             customStreamRelayEnabled = p[K.RELAY_ENABLED] ?: false,
@@ -129,6 +133,12 @@ class SettingsRepository(private val context: Context) {
         secretVersion.value = System.nanoTime()
     }
 
+    fun setYouTubeCookie(cookie: String) {
+        val cleaned = cookie.replace("\r", "").replace("\n", "").trim()
+        secureStore.putSecret(SecureKeyStore.KEY_YT_COOKIE, cleaned)
+        secretVersion.value = System.nanoTime()
+    }
+
     suspend fun resetAll() {
         context.dataStore.edit { it.clear() }
         secureStore.clearAll()
@@ -151,6 +161,7 @@ class SettingsRepository(private val context: Context) {
         val LOCAL_TUNNEL = booleanPreferencesKey("local_tunnel")
         val HW_TUNNEL = booleanPreferencesKey("hw_tunnel")
         val EXTRACTION_MODE = stringPreferencesKey("extraction_mode")
+        val YT_COOKIE_ENABLED = booleanPreferencesKey("youtube_cookie_enabled")
         val INVIDIOUS_URL = stringPreferencesKey("invidious_url")
         val INVIDIOUS_PROXY_VIDEO = booleanPreferencesKey("invidious_proxy_video")
         val RELAY_ENABLED = booleanPreferencesKey("relay_enabled")

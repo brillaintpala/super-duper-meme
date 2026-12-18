@@ -49,7 +49,7 @@ Grab the latest signed Android APK (`VoxTunnel-v*-release.apk`) from the **[Rele
 - **Tunneling Options**
   - In-app **Single-Request Local Stream Tunnel**.
   - **ExoPlayer Hardware Tunneled Playback** (`setTunnelingEnabled(true)`) with automatic safe fallback if the device codec rejects it.
-  - **Extraction Modes**: Auto, InnerTube Direct (strict 1-POST), Invidious/Piped Tunnel (1-GET, optional `local=true` video proxy), or `NewPipeExtractor v0.27.1`.
+  - **Extraction Modes**: `NewPipeExtractor v0.27.1` (default, no login required), Auto (`NewPipe` → `Invidious/Piped`), or Invidious/Piped Only (1-GET, optional `local=true` video proxy), plus an optional encrypted custom YouTube cookie toggle if YouTube bot-checks your IP.
   - Optional **Custom Stream Relay URL** (`https://relay.example.com/?url={url}`) and **HTTP / SOCKS5 Proxy Tunnel** (with encrypted optional auth).
 - **Everything Toggleable**
   - 1-tap quick toggle pills below the player and full switches in **Settings** for every single feature.

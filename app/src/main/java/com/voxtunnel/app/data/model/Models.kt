@@ -45,7 +45,8 @@ data class StreamCandidate(
     val isMuxed: Boolean = true,
     val isSingleRequestSafe: Boolean = true,
     val isProxied: Boolean = false,
-    val userAgent: String? = null
+    val userAgent: String? = null,
+    val headers: Map<String, String> = emptyMap()
 )
 
 @Serializable
@@ -58,7 +59,7 @@ data class ExtractedVideo(
     val thumbnailUrl: String? = null,
     val streams: List<StreamCandidate> = emptyList(),
     val captionTracks: List<CaptionTrackInfo> = emptyList(),
-    val extractorUsed: String = "InnerTube"
+    val extractorUsed: String = "NewPipeExtractor"
 )
 
 @Serializable
@@ -230,7 +231,7 @@ enum class OfflineTtsMode {
 @Serializable
 enum class ExtractionMode {
     AUTO,
-    INNERTUBE_SINGLE,
+    INNERTUBE_SINGLE, // Legacy alias migrated to NEWPIPE_EXTRACTOR
     INVIDIOUS_PIPED,
     NEWPIPE_EXTRACTOR
 }

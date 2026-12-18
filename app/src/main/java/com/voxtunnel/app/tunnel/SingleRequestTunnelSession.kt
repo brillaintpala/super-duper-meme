@@ -41,6 +41,7 @@ class SingleRequestTunnelSession(
     val targetFile: File,
     val keepOnDisk: Boolean,
     val userAgent: String? = null,
+    val headers: Map<String, String> = emptyMap(),
     val expectedLengthHint: Long = -1L,
     private val okHttpProvider: OkHttpProvider,
     private val settings: AppSettings,
@@ -134,6 +135,16 @@ class SingleRequestTunnelSession(
                 .header("Accept-Encoding", "identity")
                 .header("Accept", "*/*")
                 .header("User-Agent", userAgent?.takeIf { it.isNotBlank() } ?: OkHttpProvider.DEFAULT_USER_AGENT)
+
+            for ((name, value) in headers) {
+                if (name.equals("Accept-Encoding", ignoreCase = true) ||
+                    name.equals("Range", ignoreCase = true) ||
+                    name.equals("User-Agent", ignoreCase = true)
+                ) {
+                    continue
+                }
+                reqBuilder.header(name, value)
+            }
 
             val request = reqBuilder.build()
             val client = okHttpProvider.buildClient(settings, forStreaming = true)
